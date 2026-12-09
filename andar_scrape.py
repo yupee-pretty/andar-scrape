@@ -220,6 +220,7 @@ def get_category_product_links(driver: webdriver.Chrome) -> list[tuple[str, str]
     return page_links
 
 
+
 def collect_links_pagination(
     driver: webdriver.Chrome,
     start_url: str,
@@ -234,6 +235,47 @@ def collect_links_pagination(
         wait_dom_ready(driver, 30)
         time.sleep(0.8)
 
+        # ===== 진단용 로그 시작 =====
+        if page == 1:
+            print("\n========== 페이지 진단 시작 ==========")
+            print(f"[진단] 요청 URL: {url}")
+            print(f"[진단] 실제 접속 URL: {driver.current_url}")
+            print(f"[진단] 페이지 제목: {driver.title}")
+
+            all_links = driver.find_elements(
+                By.CSS_SELECTOR,
+                "a[href*='product/detail.html']"
+            )
+            print(f"[진단] 상세페이지 링크 전체 개수: {len(all_links)}")
+
+            selectors = [
+                ".xans-product-listnormal a[href*='product/detail.html']",
+                "ul.prdList a[href*='product/detail.html']",
+                "li[id^='anchorBoxId_'] a[href*='product/detail.html']",
+                ".prdList .thumbnail a[href*='product/detail.html']",
+                ".prdList .description a[href*='product/detail.html']",
+            ]
+
+            for sel in selectors:
+                count = len(
+                    driver.find_elements(By.CSS_SELECTOR, sel)
+                )
+                print(f"[진단] {sel} -> {count}개")
+
+            for idx, a in enumerate(all_links[:5], start=1):
+                print(
+                    f"[진단] 링크 샘플 {idx}: "
+                    f"{a.get_attribute('href')}"
+                )
+
+            body_text = driver.find_element(
+                By.TAG_NAME, "body"
+            ).text
+
+            print(f"[진단] 페이지 본문 앞 500자:\n{body_text[:500]}")
+            print("========== 페이지 진단 종료 ==========\n")
+        # ===== 진단용 로그 끝 =====
+
         page_links = get_category_product_links(driver)
 
         if len(page_links) == 0:
@@ -241,13 +283,18 @@ def collect_links_pagination(
             break
 
         before = len(dedup)
+
         for pn, href in page_links:
             if pn not in dedup:
                 dedup[pn] = href
+
         after = len(dedup)
         added = after - before
 
-        print(f"  - page={page}: 링크 {len(page_links)}개 탐색, 누적 {after}개 (+{added})")
+        print(
+            f"  - page={page}: 링크 {len(page_links)}개 탐색, "
+            f"누적 {after}개 (+{added})"
+        )
 
         if added == 0:
             no_new_streak += 1
@@ -255,10 +302,13 @@ def collect_links_pagination(
             no_new_streak = 0
 
         if no_new_streak >= 3:
-            print(f"  - page={page}: 새 상품 추가 3페이지 연속 없음 -> 종료")
+            print(
+                f"  - page={page}: 새 상품 추가 3페이지 연속 없음 -> 종료"
+            )
             break
 
     return list(dedup.values())
+
 
 
 def extract_text_by_label(soup: BeautifulSoup, label: str) -> str:
